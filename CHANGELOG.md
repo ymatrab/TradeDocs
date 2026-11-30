@@ -2,6 +2,11 @@
 
 ## Unreleased — 2026-09-06
 
+### IndexNow (2026-11-30)
+
+- `/indexnow-key.txt` serves the IndexNow key (`INDEXNOW_KEY`, set in Vercel Production) on the indexable production site only; it is a 404 elsewhere.
+- New `IndexNow` workflow: after each successful production deploy it submits the sitemap pages whose lastmod is in the last 3 days to api.indexnow.org (Bing, Yandex and others). Run it by hand with `days = 0` to submit every page once. It reads the key from the live key file, so no secret is stored in GitHub.
+
 ### Bing Webmaster Tools verification (2026-11-26)
 
 - The production site carries the `msvalidate.01` meta tag so Bing Webmaster Tools can verify www.shipdocit.com. Preview and non-indexable builds leave it out.
