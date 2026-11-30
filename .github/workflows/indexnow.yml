@@ -1,0 +1,111 @@
+name: IndexNow
+
+# Tells Bing (and the other IndexNow engines) which public pages changed, so they are
+# recrawled in days instead of weeks. After each successful production deploy it submits the
+# sitemap pages whose lastmod falls in the last 3 days; run it by hand with days = 0 to submit
+# every page once. The key is read from the live key file, so no secret is stored here, and
+# only canonical www.shipdocit.com URLs from the public sitemap are ever sent.
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Submit pages changed in the last N days (0 = every page in the sitemap)
+        required: true
+        default: '0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://www.shipdocit.com
+      DAYS: ${{ github.event_name == 'workflow_dispatch' && inputs.days || '3' }}
+    steps:
+      - name: Submit changed sitemap URLs
+        shell: python3 -I {0}
+        run: |
+          import datetime, json, os, sys, time, urllib.error, urllib.request
+          import xml.etree.ElementTree as ET
+
+          SITE = os.environ["SITE"]
+          DAYS = int(os.environ["DAYS"])
+          HEADERS = {"User-Agent": "shipdocit-indexnow/1.0"}
+
+          def get(url):
+              # The domain can lag a moment behind the deploy, so retry briefly.
+              for attempt in range(5):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=30) as r:
+                          return r.status, r.read().decode()
+                  except urllib.error.HTTPError as error:
+                      if error.code == 404:
+                          return 404, ""
+                      last = error
+                  except Exception as error:
+                      last = error
+                  time.sleep(15)
+              sys.exit(f"Could not fetch {url}: {last}")
+
+          status, key = get(f"{SITE}/indexnow-key.txt")
+          key = key.strip()
+          if status == 404 or not key:
+              print("IndexNow key file is not served (INDEXNOW_KEY unset or site not indexable); nothing to do.")
+              sys.exit(0)
+
+          _, body = get(f"{SITE}/sitemap.xml")
+          ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=DAYS)
+          urls = []
+          for entry in ET.fromstring(body).findall("s:url", ns):
+              loc = (entry.findtext("s:loc", default="", namespaces=ns) or "").strip()
+              if not loc.startswith(f"{SITE}/"):
+                  continue
+              if DAYS > 0:
+                  lastmod = entry.findtext("s:lastmod", default="", namespaces=ns)
+                  if not lastmod:
+                      continue
+                  changed = datetime.datetime.fromisoformat(lastmod.replace("Z", "+00:00"))
+                  if changed.tzinfo is None:
+                      changed = changed.replace(tzinfo=datetime.timezone.utc)
+                  if changed < cutoff:
+                      continue
+              urls.append(loc)
+          urls = sorted(set(urls))
+
+          if not urls:
+              print(f"No sitemap pages changed in the last {DAYS} days; nothing to submit.")
+              sys.exit(0)
+
+          host = SITE.split("://", 1)[1]
+          for start in range(0, len(urls), 10000):
+              batch = urls[start:start + 10000]
+              payload = json.dumps({
+                  "host": host,
+                  "key": key,
+                  "keyLocation": f"{SITE}/indexnow-key.txt",
+                  "urlList": batch,
+              }).encode()
+              request = urllib.request.Request(
+                  "https://api.indexnow.org/indexnow",
+                  data=payload,
+                  headers={**HEADERS, "Content-Type": "application/json; charset=utf-8"},
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=60) as response:
+                      print(f"IndexNow accepted {len(batch)} URLs (HTTP {response.status}).")
+              except urllib.error.HTTPError as error:
+                  sys.exit(f"IndexNow refused the batch: HTTP {error.code} {error.read().decode()[:300]}")
