@@ -2,6 +2,11 @@
 
 ## Unreleased — 2026-09-06
 
+### Security: Next.js 16.4.6 (2026-12-02)
+
+- Next.js 16.4.3 → 16.4.6 for GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2, GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj and GHSA-vvgp-ww4w-46vf (moderate: cache disclosure and poisoning, image-optimizer SVG bypass, Edge cookie exposure). Patch release with identical dependencies; only `next`, `@next/env` and the `@next/swc-*` binaries change in the lockfile.
+- cross-spawn 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, critical, Windows-only, dev tooling), shipped in PR #40.
+
 ### IndexNow (2026-11-30)
 
 - `/indexnow-key.txt` serves the IndexNow key (`INDEXNOW_KEY`, set in Vercel Production) on the indexable production site only; it is a 404 elsewhere. The same file is also served at the standard root location `/<key>.txt`, which Bing requires to complete key verification (it refused submissions naming only the custom path with `SiteVerificationNotCompleted`). Submissions now name the root location.
