@@ -4,8 +4,7 @@ name: IndexNow
 # recrawled in days instead of weeks. After each successful production deploy it submits the
 # sitemap pages whose lastmod falls in the last 3 days; run it by hand with days = 0 to submit
 # every page once. The key is read from the live key file and verified at /<key>.txt, so no
-# secret is stored here, and
-# only canonical www.shipdocit.com URLs from the public sitemap are ever sent.
+# secret is stored here; only canonical www.shipdocit.com URLs from the public sitemap are sent.
 
 on:
   deployment_status:
