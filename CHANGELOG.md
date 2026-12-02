@@ -4,7 +4,7 @@
 
 ### IndexNow (2026-11-30)
 
-- `/indexnow-key.txt` serves the IndexNow key (`INDEXNOW_KEY`, set in Vercel Production) on the indexable production site only; it is a 404 elsewhere.
+- `/indexnow-key.txt` serves the IndexNow key (`INDEXNOW_KEY`, set in Vercel Production) on the indexable production site only; it is a 404 elsewhere. The same file is also served at the standard root location `/<key>.txt`, which Bing requires to complete key verification (it refused submissions naming only the custom path with `SiteVerificationNotCompleted`). Submissions now name the root location.
 - New `IndexNow` workflow: after each successful production deploy it submits the sitemap pages whose lastmod is in the last 3 days to api.indexnow.org (Bing, Yandex and others). Run it by hand with `days = 0` to submit every page once. It reads the key from the live key file, so no secret is stored in GitHub.
 
 ### Bing Webmaster Tools verification (2026-11-26)

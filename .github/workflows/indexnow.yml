@@ -3,8 +3,8 @@ name: IndexNow
 # Tells Bing (and the other IndexNow engines) which public pages changed, so they are
 # recrawled in days instead of weeks. After each successful production deploy it submits the
 # sitemap pages whose lastmod falls in the last 3 days; run it by hand with days = 0 to submit
-# every page once. The key is read from the live key file, so no secret is stored here, and
-# only canonical www.shipdocit.com URLs from the public sitemap are ever sent.
+# every page once. The key is read from the live key file and verified at /<key>.txt, so no
+# secret is stored here; only canonical www.shipdocit.com URLs from the public sitemap are sent.
 
 on:
   deployment_status:
@@ -65,6 +65,12 @@ jobs:
               print("IndexNow key file is not served (INDEXNOW_KEY unset or site not indexable); nothing to do.")
               sys.exit(0)
 
+          # Engines verify the key at the root location, so submit only once it is served there.
+          key_location = f"{SITE}/{key}.txt"
+          status, served = get(key_location)
+          if status != 200 or served.strip() != key:
+              sys.exit(f"{key_location} does not serve the key yet (HTTP {status}); redeploy production first.")
+
           _, body = get(f"{SITE}/sitemap.xml")
           ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
           cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=DAYS)
@@ -95,7 +101,7 @@ jobs:
               payload = json.dumps({
                   "host": host,
                   "key": key,
-                  "keyLocation": f"{SITE}/indexnow-key.txt",
+                  "keyLocation": key_location,
                   "urlList": batch,
               }).encode()
               request = urllib.request.Request(
